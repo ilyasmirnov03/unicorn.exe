@@ -1,0 +1,20 @@
+{
+  "name": "unicorn.exe",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Video game for the JS13K Games 2026 contest.",
+  "type": "module",
+  "author": "ilyasmirnov03",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "terser": "^5.50.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0",
+    "vite-plugin-minify": "^3.0.0"
+  }
+}
