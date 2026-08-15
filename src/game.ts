@@ -1,73 +1,122 @@
-import { Color, EngineObject, initTileCollision, keyDirection, setCameraPos, setCameraScale, setTileCollisionData, TileLayer, TileLayerData, vec2, Vector2 } from 'littlejsengine';
-import { COLS, ROWS, grid, rooms, themeColorFor } from './rooms';
+import {
+  Color, EngineObject, initTileCollision, keyDirection, mainCanvasSize,
+  setCameraPos, setCameraScale, setTileCollisionData,
+  vec2, Vector2,
+} from 'littlejsengine';
+import type { Dir, RoomDef } from './rooms';
+import { opposite, rooms, startRoomId, themeColorFor } from './rooms';
 
-let world: TileLayer;
-let player: Actor;
+const INTERIOR = 12; // walkable tiles per side
+const DIM = INTERIOR + 2; // + 1 wall tile on each side
+const GAP_LO = DIM / 2 - 1; // door gap spans two tiles, centered on the wall
+const GAP_HI = DIM / 2;
+const DOOR_MARGIN = 0.6; // how far past the wall the player must walk to trigger a room change
 
-class Actor extends EngineObject {
-  dir = vec2(0, -1);
-  patrolT = 0;
-}
+let worldObjects: EngineObject[] = [];
+let player: Player;
+let currentRoom: RoomDef;
 
-class Player extends Actor {
+class Player extends EngineObject {
+  constructor(pos: Vector2) {
+    super(pos, vec2(0.8), undefined, 0, new Color(0.9, 0.9, 0.2));
+    this.collideTiles = true;
+    this.renderOrder = 1; // always draw above room floor/walls, even after a reload
+  }
   update() {
-    const move = keyDirection();
-    if (move.x || move.y) this.dir = move;
-    this.velocity = move.scale(0.15);
+    this.velocity = keyDirection().scale(0.15);
     super.update();
   }
 }
 
-class Wanderer extends Actor {
-  origin: Vector2;
-  constructor(pos: Vector2, color: Color) {
-    super(pos, vec2(0.8), undefined, 0, color);
-    this.origin = pos.copy();
+// ranges of solid cells along a wall of the given length, with an optional
+// door gap punched out of the middle
+function wallSegments(hasDoor: boolean | string | undefined): [number, number][] {
+  return hasDoor ? [[0, GAP_LO], [GAP_HI + 1, DIM]] : [[0, DIM]];
+}
+
+function loadRoom(roomId: string, entryFrom?: Dir) {
+  worldObjects.forEach((o) => o.destroy());
+  worldObjects = [];
+  currentRoom = rooms[roomId];
+
+  initTileCollision(vec2(DIM, DIM));
+  const wallColor = new Color(...themeColorFor(0));
+  const floorColor = new Color(...themeColorFor(currentRoom.theme));
+
+  const floor = new EngineObject(vec2(DIM / 2, DIM / 2), vec2(DIM, DIM), undefined, 0, floorColor);
+  floor.renderOrder = 0;
+  worldObjects.push(floor);
+
+  for (let y = 0; y < DIM; ++y) {
+    for (let x = 0; x < DIM; ++x) {
+      const onWall = x === 0 || y === 0 || x === DIM - 1 || y === DIM - 1;
+      if (onWall) setTileCollisionData(vec2(x, y), 0);
+    }
   }
-  update() {
-    this.patrolT += 0.02;
-    const wobble = vec2(Math.sin(this.patrolT), Math.cos(this.patrolT * 0.7));
-    this.velocity = wobble.scale(0.03);
-    super.update();
+
+  for (const [a, b] of wallSegments(currentRoom.doors.N)) {
+    worldObjects.push(new EngineObject(
+      vec2((a + b) / 2, DIM - 0.5), vec2(b - a, 1), undefined, 0, wallColor,
+    ));
+    for (let x = a; x < b; ++x) setTileCollisionData(vec2(x, DIM - 1), 1);
   }
+  for (const [a, b] of wallSegments(currentRoom.doors.S)) {
+    worldObjects.push(new EngineObject(
+      vec2((a + b) / 2, 0.5), vec2(b - a, 1), undefined, 0, wallColor,
+    ));
+    for (let x = a; x < b; ++x) setTileCollisionData(vec2(x, 0), 1);
+  }
+  for (const [a, b] of wallSegments(currentRoom.doors.E)) {
+    worldObjects.push(new EngineObject(
+      vec2(DIM - 0.5, (a + b) / 2), vec2(1, b - a), undefined, 0, wallColor,
+    ));
+    for (let y = a; y < b; ++y) setTileCollisionData(vec2(DIM - 1, y), 1);
+  }
+  for (const [a, b] of wallSegments(currentRoom.doors.W)) {
+    worldObjects.push(new EngineObject(
+      vec2(0.5, (a + b) / 2), vec2(1, b - a), undefined, 0, wallColor,
+    ));
+    for (let y = a; y < b; ++y) setTileCollisionData(vec2(0, y), 1);
+  }
+
+  const center = vec2(DIM / 2, DIM / 2);
+  const inset = DIM / 2 - 2; // spawn just inside the wall, in the door gap
+  const spawn: Record<Dir, Vector2> = {
+    N: vec2(center.x, DIM - 1 - inset),
+    S: vec2(center.x, inset),
+    E: vec2(DIM - 1 - inset, center.y),
+    W: vec2(inset, center.y),
+  };
+  const pos = entryFrom ? spawn[opposite[entryFrom]] : center;
+  if (player) player.pos = pos;
+  else player = new Player(pos);
+
+  const margin = 2;
+  setCameraPos(center);
+  setCameraScale(Math.min(mainCanvasSize.x, mainCanvasSize.y) / (DIM + margin));
+}
+
+function checkDoorTransition() {
+  const p = player.pos;
+  let dir: Dir | undefined;
+  if (p.y > DIM - 1 + DOOR_MARGIN) dir = 'N';
+  else if (p.y < -DOOR_MARGIN) dir = 'S';
+  else if (p.x > DIM - 1 + DOOR_MARGIN) dir = 'E';
+  else if (p.x < -DOOR_MARGIN) dir = 'W';
+  if (!dir) return;
+  const target = currentRoom.doors[dir];
+  if (target) loadRoom(target, dir);
 }
 
 export function gameInit() {
-  initTileCollision(vec2(COLS, ROWS));
-  world = new TileLayer(vec2(0), vec2(COLS, ROWS));
-  for (let y = 0; y < ROWS; ++y) {
-    for (let x = 0; x < COLS; ++x) {
-      const theme = grid[y * COLS + x];
-      const solid = theme === 0;
-      const [r, g, b] = themeColorFor(theme);
-      world.setData(vec2(x, y), new TileLayerData(0, 0, false, new Color(r, g, b)));
-      if (solid) setTileCollisionData(vec2(x, y), 1);
-    }
-  }
-  world.redraw();
-
-  const start = rooms[0];
-  player = new Player(vec2(start.x + 2, start.y + 2), vec2(0.8), undefined, 0, new Color(0.9, 0.9, 0.2));
-
-  // one wanderer per remaining room -- same class, only the tint differs
-  const npcColors: [number, number, number][] = [
-    [0.9, 0.3, 0.3],
-    [0.3, 0.8, 0.9],
-    [0.8, 0.5, 0.9],
-    [0.5, 0.9, 0.5],
-  ];
-  rooms.slice(1).forEach((r, i) => {
-    new Wanderer(vec2(r.x + r.w / 2, r.y + r.h / 2), new Color(...npcColors[i % npcColors.length]));
-  });
-
-  setCameraScale(24);
+  loadRoom(startRoomId);
 }
 
-export function gameUpdate() {}
-
-export function gameUpdatePost() {
-  setCameraPos(player.pos);
+export function gameUpdate() {
+  checkDoorTransition();
 }
+
+export function gameUpdatePost() {}
 
 export function gameRender() {}
 
