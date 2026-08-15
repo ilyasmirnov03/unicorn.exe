@@ -1,2 +1,3 @@
+pnpm nano-staged
 pnpm build
-pnpm build-check
+pnpm build:check

@@ -6,11 +6,11 @@ import {
 import type { Dir, RoomDef } from './rooms';
 import { opposite, rooms, startRoomId, themeColorFor } from './rooms';
 
-const INTERIOR = 12; // walkable tiles per side
+const INTERIOR = 16; // walkable tiles per side
 const DIM = INTERIOR + 2; // + 1 wall tile on each side
 const GAP_LO = DIM / 2 - 1; // door gap spans two tiles, centered on the wall
 const GAP_HI = DIM / 2;
-const DOOR_MARGIN = 0.6; // how far past the wall the player must walk to trigger a room change
+const DOOR_MARGIN = 0.5; // how far past the wall the player must walk to trigger a room change
 
 let worldObjects: EngineObject[] = [];
 let player: Player;
@@ -50,7 +50,7 @@ function loadRoom(roomId: string, entryFrom?: Dir) {
   for (let y = 0; y < DIM; ++y) {
     for (let x = 0; x < DIM; ++x) {
       const onWall = x === 0 || y === 0 || x === DIM - 1 || y === DIM - 1;
-      if (onWall) setTileCollisionData(vec2(x, y), 0);
+      if (onWall) {setTileCollisionData(vec2(x, y), 0);}
     }
   }
 
@@ -58,25 +58,25 @@ function loadRoom(roomId: string, entryFrom?: Dir) {
     worldObjects.push(new EngineObject(
       vec2((a + b) / 2, DIM - 0.5), vec2(b - a, 1), undefined, 0, wallColor,
     ));
-    for (let x = a; x < b; ++x) setTileCollisionData(vec2(x, DIM - 1), 1);
+    for (let x = a; x < b; ++x) {setTileCollisionData(vec2(x, DIM - 1), 1);}
   }
   for (const [a, b] of wallSegments(currentRoom.doors.S)) {
     worldObjects.push(new EngineObject(
       vec2((a + b) / 2, 0.5), vec2(b - a, 1), undefined, 0, wallColor,
     ));
-    for (let x = a; x < b; ++x) setTileCollisionData(vec2(x, 0), 1);
+    for (let x = a; x < b; ++x) {setTileCollisionData(vec2(x, 0), 1);}
   }
   for (const [a, b] of wallSegments(currentRoom.doors.E)) {
     worldObjects.push(new EngineObject(
       vec2(DIM - 0.5, (a + b) / 2), vec2(1, b - a), undefined, 0, wallColor,
     ));
-    for (let y = a; y < b; ++y) setTileCollisionData(vec2(DIM - 1, y), 1);
+    for (let y = a; y < b; ++y) {setTileCollisionData(vec2(DIM - 1, y), 1);}
   }
   for (const [a, b] of wallSegments(currentRoom.doors.W)) {
     worldObjects.push(new EngineObject(
       vec2(0.5, (a + b) / 2), vec2(1, b - a), undefined, 0, wallColor,
     ));
-    for (let y = a; y < b; ++y) setTileCollisionData(vec2(0, y), 1);
+    for (let y = a; y < b; ++y) {setTileCollisionData(vec2(0, y), 1);}
   }
 
   const center = vec2(DIM / 2, DIM / 2);
@@ -88,8 +88,12 @@ function loadRoom(roomId: string, entryFrom?: Dir) {
     W: vec2(inset, center.y),
   };
   const pos = entryFrom ? spawn[opposite[entryFrom]] : center;
-  if (player) player.pos = pos;
-  else player = new Player(pos);
+  if (player) {
+    player.pos = pos;
+  }
+  else {
+    player = new Player(pos);
+  }
 
   const margin = 2;
   setCameraPos(center);
@@ -99,13 +103,24 @@ function loadRoom(roomId: string, entryFrom?: Dir) {
 function checkDoorTransition() {
   const p = player.pos;
   let dir: Dir | undefined;
-  if (p.y > DIM - 1 + DOOR_MARGIN) dir = 'N';
-  else if (p.y < -DOOR_MARGIN) dir = 'S';
-  else if (p.x > DIM - 1 + DOOR_MARGIN) dir = 'E';
-  else if (p.x < -DOOR_MARGIN) dir = 'W';
-  if (!dir) return;
+  if (p.y > DIM - 1 + DOOR_MARGIN) {
+    dir = 'N';
+  }
+  else if (p.y < -DOOR_MARGIN) {
+    dir = 'S';
+  }
+  else if (p.x > DIM - 1 + DOOR_MARGIN) {
+    dir = 'E';
+  }
+  else if (p.x < -DOOR_MARGIN) {dir = 'W';}
+  if (!dir) {
+    return;
+  }
+
   const target = currentRoom.doors[dir];
-  if (target) loadRoom(target, dir);
+  if (target) {
+    loadRoom(target, dir);
+  }
 }
 
 export function gameInit() {

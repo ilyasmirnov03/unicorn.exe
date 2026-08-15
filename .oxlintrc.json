@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
+  "ignorePatterns": ["dist/**", "src/vendor/**"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "curly": ["error", "multi-line", "consistent"],
+    "unicorn/empty-brace-spaces": "error"
+  },
+  "env": {
+    "builtin": true
+  }
+}

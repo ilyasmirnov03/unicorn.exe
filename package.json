@@ -6,15 +6,22 @@
   "type": "module",
   "author": "ilyasmirnov03",
   "license": "MIT",
+  "nano-staged": {
+    "**/*.{js,ts}": "pnpm run lint"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "prepare": "husky",
-    "build-check": "node scripts/zip-and-check.js"
+    "build:check": "node scripts/zip-and-check.js",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix"
   },
   "devDependencies": {
     "husky": "9.1.7",
+    "nano-staged": "^1.0.2",
+    "oxlint": "^1.78.0",
     "terser": "5.50.0",
     "typescript": "6.0.3",
     "vite": "8.2.1",
