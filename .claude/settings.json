@@ -1,0 +1,5 @@
+{
+  "enabledPlugins": {
+    "littlejs@littlejs-ai": true
+  }
+}
